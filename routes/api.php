@@ -46,16 +46,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/passages/{id}',  [PassageController::class, 'destroy']);
     });
 
-    // Triage — infirmier, admin
-    Route::middleware('role:infirmier,administrateur')->group(function () {
-        Route::get('/triage/en-attente',  [TriageController::class, 'enAttente']);
-        Route::get('/triages',            [TriageController::class, 'index']);
-        Route::post('/triages',           [TriageController::class, 'store']);
-        Route::get('/triages/{id}',       [TriageController::class, 'show']);
-        Route::put('/triages/{id}',       [TriageController::class, 'update']);
-        Route::delete('/triages/{id}',    [TriageController::class, 'destroy']);
+    // Triage — lecture pour médecin aussi
+    Route::middleware('role:infirmier,medecin,administrateur')->group(function () {
+        Route::get('/triage/en-attente', [TriageController::class, 'enAttente']);
+        Route::get('/triages',           [TriageController::class, 'index']);
+        Route::get('/triages/{id}',      [TriageController::class, 'show']);
     });
 
+    // Triage — écriture réservée infirmier, admin
+    Route::middleware('role:infirmier,administrateur')->group(function () {
+        Route::post('/triages',          [TriageController::class, 'store']);
+        Route::put('/triages/{id}',      [TriageController::class, 'update']);
+        Route::delete('/triages/{id}',   [TriageController::class, 'destroy']);
+    });
     // Constantes — infirmier, médecin, admin
     Route::middleware('role:infirmier,medecin,administrateur')->group(function () {
         Route::get('/constantes',         [ConstanteController::class, 'index']);
