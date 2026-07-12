@@ -28,4 +28,9 @@ class Patient extends Model
     {
         return $this->hasMany(Passage::class);
     }
+
+    public function edits()
+{
+    return $this->hasMany(PatientEdit::class)->latest();
+}
 }

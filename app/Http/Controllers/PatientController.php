@@ -16,7 +16,7 @@ class PatientController extends Controller
         return response()->json($patients);
     }
 
-    // ✅ CORRIGÉ — retourne aussi le passage créé automatiquement
+    // Créer un patient (+ passage automatique)
     public function store(Request $request)
     {
         $request->validate([
@@ -40,17 +40,16 @@ class PatientController extends Controller
             'antecedents'     => $request->antecedents,
         ]);
 
-        // Créer automatiquement un premier passage
         $passage = Passage::create([
-            'patient_id'  => $patient->id,
+            'patient_id'   => $patient->id,
             'date_arrivee' => now(),
-            'statut'      => 'en_attente_triage',
+            'statut'       => 'en_attente_triage',
         ]);
 
         return response()->json([
             'message' => 'Patient enregistré avec succès',
             'patient' => $patient,
-            'passage' => $passage,   // ← nécessaire pour redirect vers triage
+            'passage' => $passage,
         ], 201);
     }
 
@@ -61,16 +60,50 @@ class PatientController extends Controller
             'passages.triage',
             'passages.constantes',
             'passages.consultations',
+            'edits.user',
         ])->findOrFail($id);
 
         return response()->json($patient);
     }
 
-    // Modifier un patient
+    // ✅ MODIFIÉ — validation stricte + audit trail + relations rechargées
     public function update(Request $request, $id)
     {
         $patient = Patient::findOrFail($id);
-        $patient->update($request->all());
+
+        $validated = $request->validate([
+            'nom'             => 'sometimes|required|string|max:255',
+            'prenom'          => 'sometimes|required|string|max:255',
+            'date_naissance'  => 'sometimes|required|date',
+            'telephone'       => 'nullable|string|max:30',
+            'contact_urgence' => 'nullable|string|max:255',
+            'antecedents'     => 'nullable|string',
+        ]);
+
+        // Capture le diff champ par champ avant d'appliquer les changements
+        foreach ($validated as $champ => $nouvelleValeur) {
+            $ancienneValeur = $patient->{$champ};
+
+            if ((string) $ancienneValeur !== (string) $nouvelleValeur) {
+                $patient->edits()->create([
+                    'user_id'         => auth()->id(),
+                    'champ'           => $champ,
+                    'ancienne_valeur' => $ancienneValeur,
+                    'nouvelle_valeur' => $nouvelleValeur,
+                ]);
+            }
+        }
+
+        $patient->update($validated);
+
+        // ✅ FIX — recharge les relations, sinon le frontend perd
+        // passages/edits après un setPatient(res.patient)
+        $patient->load([
+            'passages.triage',
+            'passages.constantes',
+            'passages.consultations',
+            'edits.user',
+        ]);
 
         return response()->json([
             'message' => 'Patient modifié avec succès',
